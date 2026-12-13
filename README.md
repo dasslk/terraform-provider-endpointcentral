@@ -19,6 +19,7 @@ family has been run against a real EU tenant. Expect breaking changes before 1.0
 | `endpointcentral_mdm_group_membership` | One device in an MDM group |
 | `endpointcentral_mdm_group_profile_assignment` | A profile assigned to an MDM group |
 | `endpointcentral_automated_patch_deployment` | An Automated Patch Deployment (APD) task |
+| `endpointcentral_linux_custom_script` | Experimental Linux computer script deployment to explicit custom groups. Console API pending tenant verification. |
 | `endpointcentral_mac_custom_script` | A Mac custom script configuration: a Script Repository script run on custom groups |
 | `endpointcentral_script` | A script in the Script Repository |
 
@@ -122,7 +123,7 @@ the list above cover everything; grant less to limit what a token can do.
 | `automated_patch_deployment` | `PatchMgmt.READ`, `.CREATE`, `.UPDATE`, `.DELETE`, `Common.READ` |
 | `mac_custom_profile`, `mdm_group`, `mdm_group_membership`, `mdm_group_profile_assignment`, data `mdm_group` | `MDMOnDemand.MDMDeviceMgmt.READ`, `.CREATE`, `.UPDATE`, `.DELETE` |
 | data `mdm_device` | `MDMOnDemand.MDMInventory.READ` |
-| `mac_custom_script`, `script`, data `script` | `DesktopCentralCloud.Configurations.READ`, `.CREATE`, `.UPDATE`, `.DELETE`, `Common.READ`, **`Common.CREATE`** (undocumented; needed to change configurations and to write the Script Repository) |
+| `linux_custom_script`, `mac_custom_script`, `script`, data `script` | `DesktopCentralCloud.Configurations.READ`, `.CREATE`, `.UPDATE`, `.DELETE`, `Common.READ`, **`Common.CREATE`** (undocumented; needed to change configurations and to write the Script Repository) |
 
 ## Example
 

@@ -54,6 +54,19 @@ Rules that follow from this:
   task's targets are part of the task: the API reads and writes them in the
   same body as the rules, with no call for one target.
 
+## Linux custom scripts (experimental)
+
+The Linux resource shares lifecycle code with Mac deployments. It lists Linux
+scripts only and requires a nonempty include filter. The proposed create route
+`/dcapi/configuration/linux/customScript/deploy`, media type
+`application/deployLinuxCustomScript.v1+json`, type `CUSTOMSCRIPT_LINUX`,
+and shared frequency and credential fields are inferred from the Mac calls.
+The fake tests consistency only. Before releasing, compare these fields with
+a sanitized console request and verify create, read, update, import and delete
+against a dedicated empty Linux computer group. Verify the resulting group
+filter and execution account before adding a pilot. No calendar schedule is
+assumed.
+
 ## Mac custom scripts and the Script Repository
 
 Endpoint Central's documented `deploy/template` call refuses custom group

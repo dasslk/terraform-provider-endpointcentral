@@ -108,6 +108,7 @@ func (f *fakeEC) registerConfigurations(h func(string, string, string, http.Hand
 	}
 	h("GET /dcapi/configuration/scripts", "", "", f.listScripts)
 	h("POST /dcapi/configuration/mac/customScript/deploy", "application/configDeployStatus.v1+json", "application/deployMacCustomScript.v1+json", f.createScriptConfig)
+	h("POST /dcapi/configuration/linux/customScript/deploy", "application/configDeployStatus.v1+json", "application/deployLinuxCustomScript.v1+json", f.createScriptConfig)
 	h("GET /dcapi/configuration/{id}", "application/collectionDetails.v1+json", "", f.getConfig)
 	// "/dcapi/configuration/{id}/deploy" and "/dcapi/configuration/scriptRepository/{id}"
 	// overlap as patterns, so one handler serves both.

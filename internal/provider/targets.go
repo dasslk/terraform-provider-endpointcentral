@@ -60,6 +60,20 @@ func groupTargetSchema(description string, modifiers ...planmodifier.Object) sch
 	}
 }
 
+func linuxScriptTargetSchema() schema.SingleNestedAttribute {
+	t := groupTargetSchema("Linux computers in the specified workgroup and included custom groups.")
+	t.Attributes["include_group_ids"] = schema.SetAttribute{
+		Required: true, ElementType: types.StringType,
+		MarkdownDescription: "Include at least one Linux pilot group.",
+		Validators:          []validator.Set{setvalidator.SizeAtLeast(1), setvalidator.ValueStringsAre(numericIDValidator)},
+	}
+	t.Attributes["exclude_group_ids"] = schema.SetAttribute{
+		Optional: true, ElementType: types.StringType, MarkdownDescription: "Custom group IDs to exclude.",
+		Validators: []validator.Set{setvalidator.ValueStringsAre(numericIDValidator)},
+	}
+	return t
+}
+
 // buildGroupTarget turns the target into the console's targetData. The API
 // requires each target's name with its ID, so the group names are looked up.
 func buildGroupTarget(ctx context.Context, c *client.Client, obj types.Object) (map[string]any, diag.Diagnostics) {

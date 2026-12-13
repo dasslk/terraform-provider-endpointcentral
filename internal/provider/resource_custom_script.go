@@ -23,16 +23,25 @@ import (
 )
 
 var (
-	_ resource.Resource                = &macCustomScriptResource{}
-	_ resource.ResourceWithConfigure   = &macCustomScriptResource{}
-	_ resource.ResourceWithImportState = &macCustomScriptResource{}
+	_ resource.Resource                = &customScriptResource{}
+	_ resource.ResourceWithConfigure   = &customScriptResource{}
+	_ resource.ResourceWithImportState = &customScriptResource{}
 )
 
-func NewMacCustomScriptResource() resource.Resource { return &macCustomScriptResource{} }
+func NewMacCustomScriptResource() resource.Resource {
+	return &customScriptResource{platform: "mac", label: "Mac", configName: "CUSTOMSCRIPT_OSX"}
+}
 
-type macCustomScriptResource struct{ client *client.Client }
+func NewLinuxCustomScriptResource() resource.Resource {
+	return &customScriptResource{platform: "linux", label: "Linux", configName: "CUSTOMSCRIPT_LINUX"}
+}
 
-type macCustomScriptModel struct {
+type customScriptResource struct {
+	client                      *client.Client
+	platform, label, configName string
+}
+
+type customScriptModel struct {
 	ID          types.String `tfsdk:"id"`
 	Name        types.String `tfsdk:"name"`
 	Description types.String `tfsdk:"description"`
@@ -50,13 +59,20 @@ type macCustomScriptModel struct {
 // Execution frequencies: the provider's names and the API's.
 var scriptFrequencies = map[string]string{"once": "once", "every_startup": "everyStartup"}
 
-func (r *macCustomScriptResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_mac_custom_script"
+func (r *customScriptResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_" + r.platform + "_custom_script"
 }
 
-func (r *macCustomScriptResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *customScriptResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	target := groupTargetSchema("Computers in a workgroup, narrowed to custom groups, e.g. `WORKGROUP` → include " +
+		"*All " + r.label + " machines*.")
+	warning := ""
+	if r.platform == "linux" {
+		target = linuxScriptTargetSchema()
+		warning = "Experimental. The Linux console API is unverified. Test with an empty custom group first. At least one included group is required.\n\n"
+	}
 	resp.Schema = schema.Schema{
-		MarkdownDescription: "A Mac custom script configuration: runs a script from the Script Repository on the computers " +
+		MarkdownDescription: warning + "A " + r.label + " custom script configuration: runs a script from the Script Repository on the computers " +
 			"of a workgroup, narrowed to custom groups.\n\n" +
 			"Changes are made in place with the console's modify call and reach computers at their next refresh. That call " +
 			"needs the `DesktopCentralCloud.Common.CREATE` scope besides the Configurations scopes; without it, creating " +
@@ -99,22 +115,28 @@ func (r *macCustomScriptResource) Schema(_ context.Context, _ resource.SchemaReq
 				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
 				MarkdownDescription: "Keep the script's output in Endpoint Central. Default `false`.",
 			},
-			"target": groupTargetSchema("Computers in a workgroup, narrowed to custom groups, e.g. `WORKGROUP` → include " +
-				"*All Mac machines*."),
+			"target":      target,
 			"script_name": schema.StringAttribute{Computed: true, MarkdownDescription: "File name of the script."},
 			"status":      schema.StringAttribute{Computed: true, MarkdownDescription: "Deployment status, e.g. `In Progress`."},
 		},
 	}
 }
 
-func (r *macCustomScriptResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *customScriptResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = configureResource(req, resp)
 }
 
 // body builds the console's create request and returns it with its script
 // entry.
-func (r *macCustomScriptResource) body(ctx context.Context, m macCustomScriptModel, scriptName string) (map[string]any, map[string]any, diag.Diagnostics) {
+func (r *customScriptResource) body(ctx context.Context, m customScriptModel, scriptName string) (map[string]any, map[string]any, diag.Diagnostics) {
 	var diags diag.Diagnostics
+	if r.platform == "linux" {
+		groups, ok := m.Target.Attributes()["include_group_ids"].(types.Set)
+		if !ok || len(groups.Elements()) == 0 {
+			diags.AddAttributeError(path.Root("target"), "Missing Linux target groups", "Specify at least one include_group_ids entry.")
+			return nil, nil, diags
+		}
+	}
 	exit := exitCodesString(ctx, m.ExitCodes, &diags)
 	target, d := buildGroupTarget(ctx, r.client, m.Target)
 	diags.Append(d...)
@@ -131,19 +153,19 @@ func (r *macCustomScriptResource) body(ctx context.Context, m macCustomScriptMod
 		"name":              scriptName, "scriptDescription": "--", "isMaskScriptArgs": true, "isDynamicArgsPresent": false,
 	}
 	return map[string]any{
-		"platform": "mac", "configType": "computer", "collectionType": 1,
+		"platform": r.platform, "configType": "computer", "collectionType": 1,
 		"label": m.Name.ValueString(), "description": m.Description.ValueString(),
 		"noOfRetries": retries, "enableRetry": retries > 0, "logonStartupMinRetry": 1, "refreshMinRetry": 1,
 		"enableNotification": false, "email": "", "notificationDuration": 6, "notificationEnabledDays": 3,
 		"enableMobileNotificationForUserIDs": []any{},
 		"applyAlways":                        false, "applyAtStartupLogon": false, "applyAtRefresh": false,
-		"configDetails": []any{map[string]any{"configName": client.MacCustomScriptConfigName, "details": []any{detail}}},
+		"configDetails": []any{map[string]any{"configName": r.configName, "details": []any{detail}}},
 		"targetData":    target,
 	}, detail, diags
 }
 
-func (r *macCustomScriptResource) findScript(ctx context.Context, id string) (*client.Script, error) {
-	scripts, err := r.client.ListScripts(ctx, "mac")
+func (r *customScriptResource) findScript(ctx context.Context, id string) (*client.Script, error) {
+	scripts, err := r.client.ListScripts(ctx, r.platform)
 	if err != nil {
 		return nil, fmt.Errorf("listing the Script Repository: %w", err)
 	}
@@ -152,15 +174,15 @@ func (r *macCustomScriptResource) findScript(ctx context.Context, id string) (*c
 			return &scripts[i], nil
 		}
 	}
-	return nil, fmt.Errorf("script %s is not in the Script Repository (Mac)", id)
+	return nil, fmt.Errorf("script %s is not in the Script Repository (%s)", id, r.label)
 }
 
 // refresh reads the configuration into the model.
-func (r *macCustomScriptResource) refresh(ctx context.Context, m *macCustomScriptModel) diag.Diagnostics {
+func (r *customScriptResource) refresh(ctx context.Context, m *customScriptModel) diag.Diagnostics {
 	var diags diag.Diagnostics
 	cfg, err := r.client.GetConfiguration(ctx, m.ID.ValueString())
 	if err != nil {
-		diags.AddError("Error reading Mac custom script configuration", err.Error())
+		diags.AddError("Error reading "+r.label+" custom script configuration", err.Error())
 		return diags
 	}
 	str := func(v map[string]any, k string) string {
@@ -176,15 +198,15 @@ func (r *macCustomScriptResource) refresh(ctx context.Context, m *macCustomScrip
 	var detail map[string]any
 	if cds, _ := cfg["configDetails"].([]any); len(cds) == 1 {
 		cd, _ := cds[0].(map[string]any)
-		if str(cd, "configName") == client.MacCustomScriptConfigName {
+		if str(cd, "configName") == r.configName {
 			if ds, _ := cd["details"].([]any); len(ds) == 1 {
 				detail, _ = ds[0].(map[string]any)
 			}
 		}
 	}
-	if detail == nil || str(cfg, "platform") != "mac" {
-		diags.AddError("Not a Mac custom script configuration",
-			fmt.Sprintf("Configuration %s is not a Mac custom script configuration with one script.", m.ID.ValueString()))
+	if detail == nil || str(cfg, "platform") != r.platform {
+		diags.AddError("Not a "+r.label+" custom script configuration",
+			fmt.Sprintf("Configuration %s is not a "+r.label+" custom script configuration with one script.", m.ID.ValueString()))
 		return diags
 	}
 
@@ -214,12 +236,14 @@ func (r *macCustomScriptResource) refresh(ctx context.Context, m *macCustomScrip
 	m.Status = types.StringValue(str(cfg, "status"))
 	if t, ok := readGroupTarget(ctx, cfg["targetData"], m.Target, &diags); ok {
 		m.Target = t
+	} else if r.platform == "linux" {
+		diags.AddError("Unexpected Linux target", "Cannot read the workgroup and group filters from the configuration.")
 	}
 	return diags
 }
 
-func (r *macCustomScriptResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan macCustomScriptModel
+func (r *customScriptResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan customScriptModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -234,9 +258,9 @@ func (r *macCustomScriptResource) Create(ctx context.Context, req resource.Creat
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	id, err := r.client.CreateMacCustomScript(ctx, body)
+	id, err := r.client.CreateCustomScript(ctx, r.platform, body)
 	if err != nil {
-		resp.Diagnostics.AddError("Error creating Mac custom script configuration", err.Error())
+		resp.Diagnostics.AddError("Error creating "+r.label+" custom script configuration", err.Error())
 		return
 	}
 	plan.ID = types.StringValue(id)
@@ -247,8 +271,8 @@ func (r *macCustomScriptResource) Create(ctx context.Context, req resource.Creat
 	}
 }
 
-func (r *macCustomScriptResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state macCustomScriptModel
+func (r *customScriptResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state customScriptModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -264,8 +288,8 @@ func (r *macCustomScriptResource) Read(ctx context.Context, req resource.ReadReq
 }
 
 // Update changes the configuration in place with the console's modify call.
-func (r *macCustomScriptResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan, state macCustomScriptModel
+func (r *customScriptResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan, state customScriptModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -275,7 +299,7 @@ func (r *macCustomScriptResource) Update(ctx context.Context, req resource.Updat
 	id := state.ID.ValueString()
 	current, err := r.client.GetConfiguration(ctx, id)
 	if err != nil {
-		resp.Diagnostics.AddError("Error reading Mac custom script configuration", err.Error())
+		resp.Diagnostics.AddError("Error reading "+r.label+" custom script configuration", err.Error())
 		return
 	}
 	script, err := r.findScript(ctx, plan.ScriptID.ValueString())
@@ -292,18 +316,22 @@ func (r *macCustomScriptResource) Update(ctx context.Context, req resource.Updat
 	body["collectionId"] = id
 	body["configType"] = "Computer"
 	body["schedulerSettings"] = map[string]any{"enableInstallAfter": false, "enableExpiry": false}
-	if cds, _ := current["configDetails"].([]any); len(cds) == 1 {
+	if cds, _ := current["configDetails"].([]any); len(cds) == 1 && current["platform"] == r.platform {
 		cd, _ := cds[0].(map[string]any)
-		if ds, _ := cd["details"].([]any); len(ds) == 1 {
+		if ds, _ := cd["details"].([]any); len(ds) == 1 && cd["configName"] == r.configName {
 			d, _ := ds[0].(map[string]any)
-			if v, ok := d["detailId"]; ok {
+			if v, ok := d["detailId"]; ok && v != nil && fmt.Sprint(v) != "" {
 				detail["detailId"] = fmt.Sprint(v)
 			}
 		}
 	}
+	if detail["detailId"] == nil {
+		resp.Diagnostics.AddError("Unexpected configuration", "Expected one "+r.label+" script with a detail ID.")
+		return
+	}
 	detail["useCredential"] = 1
 	if err := r.client.UpdateConfiguration(ctx, id, body); err != nil {
-		resp.Diagnostics.AddError("Error changing Mac custom script configuration", err.Error())
+		resp.Diagnostics.AddError("Error changing "+r.label+" custom script configuration", err.Error())
 		return
 	}
 	resp.Diagnostics.Append(r.refresh(ctx, &plan)...)
@@ -312,19 +340,19 @@ func (r *macCustomScriptResource) Update(ctx context.Context, req resource.Updat
 	}
 }
 
-func (r *macCustomScriptResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state macCustomScriptModel
+func (r *customScriptResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state customScriptModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	if err := r.client.DeleteConfiguration(ctx, state.ID.ValueString()); err != nil && !client.IsNotFound(err) {
-		resp.Diagnostics.AddError("Error deleting Mac custom script configuration", err.Error())
+		resp.Diagnostics.AddError("Error deleting "+r.label+" custom script configuration", err.Error())
 	}
 }
 
 // ImportState takes the configuration (collection) ID.
-func (r *macCustomScriptResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+func (r *customScriptResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	if !numericID.MatchString(req.ID) {
 		resp.Diagnostics.AddError("Invalid import ID", "Import takes the configuration (collection) ID, e.g. 52501000000401322.")
 		return
