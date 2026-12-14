@@ -6,6 +6,12 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Mac and Linux custom scripts: `retries = 0` is no longer rejected on Linux
+  (`IAM0020`). The provider now sends the console's retry count with retrying
+  switched off.
+
 ## [0.4.0] - 2026-12-14
 
 ### Added

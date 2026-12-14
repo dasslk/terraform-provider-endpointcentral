@@ -156,6 +156,12 @@ func (r *customScriptResource) body(ctx context.Context, m customScriptModel, sc
 		return nil, nil, diags
 	}
 	retries := m.Retries.ValueInt64()
+	// The console keeps a retry count when retrying is off and switches it with
+	// enableRetry; the Linux API rejects a count of 0.
+	enableRetry := retries > 0
+	if !enableRetry {
+		retries = 2
+	}
 	detail := map[string]any{
 		"executionType": "repository", "execFrequency": scriptFrequencies[m.Frequency.ValueString()],
 		"enableLogging": m.Logging.ValueBool(), "updateStatus": false, "dependencyFiles": []any{},
@@ -167,7 +173,7 @@ func (r *customScriptResource) body(ctx context.Context, m customScriptModel, sc
 	return map[string]any{
 		"platform": r.platform, "configType": "computer", "collectionType": 1,
 		"label": m.Name.ValueString(), "description": m.Description.ValueString(),
-		"noOfRetries": retries, "enableRetry": retries > 0, "logonStartupMinRetry": 1, "refreshMinRetry": 1,
+		"noOfRetries": retries, "enableRetry": enableRetry, "logonStartupMinRetry": 1, "refreshMinRetry": 1,
 		"enableNotification": false, "email": "", "notificationDuration": 6, "notificationEnabledDays": 3,
 		"enableMobileNotificationForUserIDs": []any{},
 		"applyAlways":                        false, "applyAtStartupLogon": false, "applyAtRefresh": false,
