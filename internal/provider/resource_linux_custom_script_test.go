@@ -23,6 +23,7 @@ resource "endpointcentral_linux_custom_script" "audit" {
  arguments = %q
  frequency = "every_refresh"
  logging = true
+ retries = 0
  deploy_immediately = true
  target = {
  workgroup_id = "10000000000326019"
@@ -53,7 +54,7 @@ resource "endpointcentral_linux_custom_script" "audit" {
 					if err != nil {
 						return err
 					}
-					if c.Body["platform"] != "linux" || c.Body["configDetails"].([]any)[0].(map[string]any)["configName"] != "CUSTOMSCRIPT_LINUX" || scriptDetail(c)["execFrequency"] != "everyRefresh" || c.Immediate != 1 {
+					if c.Body["platform"] != "linux" || c.Body["configDetails"].([]any)[0].(map[string]any)["configName"] != "CUSTOMSCRIPT_LINUX" || scriptDetail(c)["execFrequency"] != "everyRefresh" || c.Immediate != 1 || c.Body["enableRetry"] != false {
 						return fmt.Errorf("unexpected Linux configuration")
 					}
 					return nil
@@ -63,6 +64,7 @@ resource "endpointcentral_linux_custom_script" "audit" {
 				resource.TestCheckResourceAttrPtr(addr, "id", &first),
 				resource.TestCheckResourceAttr(addr, "arguments", "audit server"),
 				resource.TestCheckResourceAttr(addr, "logging", "true"),
+				resource.TestCheckResourceAttr(addr, "retries", "0"),
 				func(*terraform.State) error {
 					if c, err := onlyConfig(f); err != nil || c.Immediate != 2 {
 						return fmt.Errorf("the change did not carry immediate=true")

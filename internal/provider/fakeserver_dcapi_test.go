@@ -156,6 +156,10 @@ func (f *fakeEC) createScriptConfig(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"errorCode": "GENERIC0002", "errorMsg": `Cannot invoke "java.util.ArrayList.size()" because "configDetailsList" is null`})
 		return
 	}
+	if n, ok := b["noOfRetries"].(float64); ok && n < 1 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"errorCode": "IAM0020", "errorMsg": "Invalid value for noOfRetries."})
+		return
+	}
 	if !allTargetsLabelled(b["targetData"]) {
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"errorCode": "1003", "errorMsg": "An internal error occurred while processing the request."})
 		return
@@ -278,6 +282,10 @@ func (f *fakeEC) modifyConfig(w http.ResponseWriter, r *http.Request) {
 	var b map[string]any
 	if err := json.Unmarshal(readAll(r), &b); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"errorCode": "IAM0017", "errorMsg": "Request JSON could not be parsed."})
+		return
+	}
+	if n, ok := b["noOfRetries"].(float64); ok && n < 1 {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"errorCode": "IAM0020", "errorMsg": "Invalid value for noOfRetries."})
 		return
 	}
 	d := b["configDetails"].([]any)[0].(map[string]any)["details"].([]any)[0].(map[string]any)
