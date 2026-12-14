@@ -21,6 +21,9 @@ resource "endpointcentral_linux_custom_script" "audit" {
  name = "debian-audit"
  script_id = %q
  arguments = %q
+ frequency = "every_refresh"
+ logging = true
+ deploy_immediately = true
  target = {
  workgroup_id = "10000000000326019"
  workgroup_name = "WORKGROUP"
@@ -50,7 +53,7 @@ resource "endpointcentral_linux_custom_script" "audit" {
 					if err != nil {
 						return err
 					}
-					if c.Body["platform"] != "linux" || c.Body["configDetails"].([]any)[0].(map[string]any)["configName"] != "CUSTOMSCRIPT_LINUX" || scriptDetail(c)["execFrequency"] != "once" {
+					if c.Body["platform"] != "linux" || c.Body["configDetails"].([]any)[0].(map[string]any)["configName"] != "CUSTOMSCRIPT_LINUX" || scriptDetail(c)["execFrequency"] != "everyRefresh" || c.Immediate != 1 {
 						return fmt.Errorf("unexpected Linux configuration")
 					}
 					return nil
@@ -58,8 +61,15 @@ resource "endpointcentral_linux_custom_script" "audit" {
 			{Config: config(id, "prepare"), PlanOnly: true},
 			{Config: config(id, "audit server"), Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttrPtr(addr, "id", &first),
-				resource.TestCheckResourceAttr(addr, "arguments", "audit server"))},
-			{ResourceName: addr, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"description"}},
+				resource.TestCheckResourceAttr(addr, "arguments", "audit server"),
+				resource.TestCheckResourceAttr(addr, "logging", "true"),
+				func(*terraform.State) error {
+					if c, err := onlyConfig(f); err != nil || c.Immediate != 2 {
+						return fmt.Errorf("the change did not carry immediate=true")
+					}
+					return nil
+				})},
+			{ResourceName: addr, ImportState: true, ImportStateVerify: true, ImportStateVerifyIgnore: []string{"description", "logging", "deploy_immediately"}},
 		},
 	})
 }

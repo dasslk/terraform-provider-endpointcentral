@@ -57,15 +57,16 @@ Rules that follow from this:
 ## Linux custom scripts (experimental)
 
 The Linux resource shares lifecycle code with Mac deployments. It lists Linux
-scripts only and requires a nonempty include filter. The proposed create route
-`/dcapi/configuration/linux/customScript/deploy`, media type
-`application/deployLinuxCustomScript.v1+json`, type `CUSTOMSCRIPT_LINUX`,
-and shared frequency and credential fields are inferred from the Mac calls.
-The fake tests consistency only. Before releasing, compare these fields with
-a sanitized console request and verify create, read, update, import and delete
-against a dedicated empty Linux computer group. Verify the resulting group
-filter and execution account before adding a pilot. No calendar schedule is
-assumed.
+scripts only and requires a nonempty include filter. Checked against sanitized
+console calls: the create route `/dcapi/configuration/linux/customScript/deploy`,
+media type `application/deployLinuxCustomScript.v1+json`, configuration name
+`CUSTOMSCRIPT_LINUX`, the modify call, and the read. The console also offers
+the `everyRefresh` frequency and an `immediate=true` option on create and
+modify. The Linux console reads `enableLogging` back as false whatever was
+sent, so the provider keeps the planned value. Not yet seen: a deployment to
+custom groups (`computerRefineTarget`), whether `everyStartup` is valid on
+Linux, and delete and import. Verify them against a dedicated empty Linux
+computer group before adding a pilot. No calendar schedule is assumed.
 
 ## Mac custom scripts and the Script Repository
 

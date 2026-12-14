@@ -40,7 +40,7 @@ func (c *Client) ListScripts(ctx context.Context, platform string) ([]Script, er
 }
 
 // CreateCustomScript deploys a single repository script to computer groups.
-func (c *Client) CreateCustomScript(ctx context.Context, platform string, body map[string]any) (string, error) {
+func (c *Client) CreateCustomScript(ctx context.Context, platform string, body map[string]any, immediate bool) (string, error) {
 	var media string
 	switch platform {
 	case "mac":
@@ -56,6 +56,7 @@ func (c *Client) CreateCustomScript(ctx context.Context, platform string, body m
 	err := c.Do(ctx, Request{
 		Method:      http.MethodPost,
 		Path:        "/dcapi/configuration/" + platform + "/customScript/deploy",
+		Query:       immediateQuery(immediate),
 		Body:        body,
 		ContentType: media,
 		Accept:      "application/configDeployStatus.v1+json",
@@ -112,13 +113,22 @@ func (c *Client) DeleteConfiguration(ctx context.Context, id string) error {
 	}, nil)
 }
 
+// immediateQuery is the console's "deploy immediately" option of the create
+// and modify calls. Without it, changes reach computers at their next refresh.
+func immediateQuery(immediate bool) url.Values {
+	if !immediate {
+		return nil
+	}
+	return url.Values{"immediate": {"true"}}
+}
+
 // UpdateConfiguration changes a configuration with the console's modify call.
 // The body is the create body plus collectionId and each script's detailId.
-// Without "immediate", the change reaches computers at their next refresh.
-func (c *Client) UpdateConfiguration(ctx context.Context, id string, body map[string]any) error {
+func (c *Client) UpdateConfiguration(ctx context.Context, id string, body map[string]any, immediate bool) error {
 	return c.Do(ctx, Request{
 		Method:      http.MethodPost,
 		Path:        "/dcapi/configuration/" + url.PathEscape(id) + "/deploy",
+		Query:       immediateQuery(immediate),
 		Body:        body,
 		ContentType: "application/deployConfig.v1+json",
 		Accept:      "application/configDeployStatus.v1+json",

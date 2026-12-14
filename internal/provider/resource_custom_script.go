@@ -51,13 +51,14 @@ type customScriptModel struct {
 	ExitCodes   types.Set    `tfsdk:"success_exit_codes"`
 	Retries     types.Int64  `tfsdk:"retries"`
 	Logging     types.Bool   `tfsdk:"logging"`
+	Immediate   types.Bool   `tfsdk:"deploy_immediately"`
 	Target      types.Object `tfsdk:"target"`
 	ScriptName  types.String `tfsdk:"script_name"`
 	Status      types.String `tfsdk:"status"`
 }
 
 // Execution frequencies: the provider's names and the API's.
-var scriptFrequencies = map[string]string{"once": "once", "every_startup": "everyStartup"}
+var scriptFrequencies = map[string]string{"once": "once", "every_startup": "everyStartup", "every_refresh": "everyRefresh"}
 
 func (r *customScriptResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_" + r.platform + "_custom_script"
@@ -102,8 +103,8 @@ func (r *customScriptResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"frequency": schema.StringAttribute{
 				Optional: true, Computed: true, Default: stringdefault.StaticString("once"),
-				MarkdownDescription: "When the script runs: `once` (default) or `every_startup`.",
-				Validators:          []validator.String{stringvalidator.OneOf("once", "every_startup")},
+				MarkdownDescription: "When the script runs: `once` (default), `every_startup` or `every_refresh`. `every_refresh` is verified on Linux.",
+				Validators:          []validator.String{stringvalidator.OneOf("once", "every_startup", "every_refresh")},
 			},
 			"success_exit_codes": successExitCodesAttribute(),
 			"retries": schema.Int64Attribute{
@@ -113,7 +114,13 @@ func (r *customScriptResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"logging": schema.BoolAttribute{
 				Optional: true, Computed: true, Default: booldefault.StaticBool(false),
-				MarkdownDescription: "Keep the script's output in Endpoint Central. Default `false`.",
+				MarkdownDescription: "Keep the script's output in Endpoint Central. Default `false`. On Linux the console does not return this " +
+					"setting, so the planned value is kept.",
+			},
+			"deploy_immediately": schema.BoolAttribute{
+				Optional: true,
+				MarkdownDescription: "Send the console's `immediate` option with each create and change, instead of waiting " +
+					"for the computers' next refresh. Not read back from Endpoint Central.",
 			},
 			"target":      target,
 			"script_name": schema.StringAttribute{Computed: true, MarkdownDescription: "File name of the script."},
@@ -128,7 +135,12 @@ func (r *customScriptResource) Configure(_ context.Context, req resource.Configu
 
 // body builds the console's create request and returns it with its script
 // entry.
-func (r *customScriptResource) body(ctx context.Context, m customScriptModel, scriptName string) (map[string]any, map[string]any, diag.Diagnostics) {
+func (r *customScriptResource) body(ctx context.Context, m customScriptModel, script *client.Script) (map[string]any, map[string]any, diag.Diagnostics) {
+	scriptName := script.Name
+	scriptDesc := script.Description
+	if scriptDesc == "" {
+		scriptDesc = "--"
+	}
 	var diags diag.Diagnostics
 	if r.platform == "linux" {
 		groups, ok := m.Target.Attributes()["include_group_ids"].(types.Set)
@@ -150,7 +162,7 @@ func (r *customScriptResource) body(ctx context.Context, m customScriptModel, sc
 		"arguments": m.Arguments.ValueString(), "command": "", "scriptId": m.ScriptID.ValueString(),
 		"exitCodes": exit, "execCount": "1", "execExpTime": "",
 		"credentialDetails": map[string]any{"credentialID": "-1", "credentialName": "", "credentialUUID": "--"},
-		"name":              scriptName, "scriptDescription": "--", "isMaskScriptArgs": true, "isDynamicArgsPresent": false,
+		"name":              scriptName, "scriptDescription": scriptDesc, "isMaskScriptArgs": true, "isDynamicArgsPresent": false,
 	}
 	return map[string]any{
 		"platform": r.platform, "configType": "computer", "collectionType": 1,
@@ -227,7 +239,10 @@ func (r *customScriptResource) refresh(ctx context.Context, m *customScriptModel
 	}
 	m.Frequency = types.StringValue(freq)
 	m.ExitCodes = exitCodesSet(str(detail, "exitCodes"))
-	m.Logging = types.BoolValue(detail["enableLogging"] == true)
+	// The Linux console accepts enableLogging but reads it back as false.
+	if r.platform != "linux" || m.Logging.IsNull() || m.Logging.IsUnknown() {
+		m.Logging = types.BoolValue(detail["enableLogging"] == true)
+	}
 	retries, _ := strconv.ParseInt(str(cfg, "noOfRetries"), 10, 64)
 	if cfg["enableRetry"] == false {
 		retries = 0
@@ -253,12 +268,12 @@ func (r *customScriptResource) Create(ctx context.Context, req resource.CreateRe
 		resp.Diagnostics.AddAttributeError(path.Root("script_id"), "Script not found", err.Error())
 		return
 	}
-	body, _, diags := r.body(ctx, plan, script.Name)
+	body, _, diags := r.body(ctx, plan, script)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	id, err := r.client.CreateCustomScript(ctx, r.platform, body)
+	id, err := r.client.CreateCustomScript(ctx, r.platform, body, plan.Immediate.ValueBool())
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating "+r.label+" custom script configuration", err.Error())
 		return
@@ -307,7 +322,7 @@ func (r *customScriptResource) Update(ctx context.Context, req resource.UpdateRe
 		resp.Diagnostics.AddAttributeError(path.Root("script_id"), "Script not found", err.Error())
 		return
 	}
-	body, detail, diags := r.body(ctx, plan, script.Name)
+	body, detail, diags := r.body(ctx, plan, script)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -330,7 +345,7 @@ func (r *customScriptResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 	detail["useCredential"] = 1
-	if err := r.client.UpdateConfiguration(ctx, id, body); err != nil {
+	if err := r.client.UpdateConfiguration(ctx, id, body, plan.Immediate.ValueBool()); err != nil {
 		resp.Diagnostics.AddError("Error changing "+r.label+" custom script configuration", err.Error())
 		return
 	}
