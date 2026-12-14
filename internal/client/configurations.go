@@ -39,20 +39,26 @@ func (c *Client) ListScripts(ctx context.Context, platform string) ([]Script, er
 	return out, err
 }
 
-// MacCustomScriptConfigName is the configuration type of Mac custom scripts.
-const MacCustomScriptConfigName = "CUSTOMSCRIPT_OSX"
-
-// CreateMacCustomScript creates a Mac custom script configuration from the
-// console's body and returns its collection ID.
-func (c *Client) CreateMacCustomScript(ctx context.Context, body map[string]any) (string, error) {
+// CreateCustomScript deploys a single repository script to computer groups.
+func (c *Client) CreateCustomScript(ctx context.Context, platform string, body map[string]any, immediate bool) (string, error) {
+	var media string
+	switch platform {
+	case "mac":
+		media = "application/deployMacCustomScript.v1+json"
+	case "linux":
+		media = "application/deployLinuxCustomScript.v1+json"
+	default:
+		return "", fmt.Errorf("unsupported script platform %q", platform)
+	}
 	var out struct {
 		CollectionID FlexString `json:"collectionId"`
 	}
 	err := c.Do(ctx, Request{
 		Method:      http.MethodPost,
-		Path:        "/dcapi/configuration/mac/customScript/deploy",
+		Path:        "/dcapi/configuration/" + platform + "/customScript/deploy",
+		Query:       immediateQuery(immediate),
 		Body:        body,
-		ContentType: "application/deployMacCustomScript.v1+json",
+		ContentType: media,
 		Accept:      "application/configDeployStatus.v1+json",
 	}, &out)
 	if err != nil {
@@ -107,13 +113,22 @@ func (c *Client) DeleteConfiguration(ctx context.Context, id string) error {
 	}, nil)
 }
 
+// immediateQuery is the console's "deploy immediately" option of the create
+// and modify calls. Without it, changes reach computers at their next refresh.
+func immediateQuery(immediate bool) url.Values {
+	if !immediate {
+		return nil
+	}
+	return url.Values{"immediate": {"true"}}
+}
+
 // UpdateConfiguration changes a configuration with the console's modify call.
 // The body is the create body plus collectionId and each script's detailId.
-// Without "immediate", the change reaches computers at their next refresh.
-func (c *Client) UpdateConfiguration(ctx context.Context, id string, body map[string]any) error {
+func (c *Client) UpdateConfiguration(ctx context.Context, id string, body map[string]any, immediate bool) error {
 	return c.Do(ctx, Request{
 		Method:      http.MethodPost,
 		Path:        "/dcapi/configuration/" + url.PathEscape(id) + "/deploy",
+		Query:       immediateQuery(immediate),
 		Body:        body,
 		ContentType: "application/deployConfig.v1+json",
 		Accept:      "application/configDeployStatus.v1+json",

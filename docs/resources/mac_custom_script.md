@@ -57,9 +57,10 @@ resource "endpointcentral_mac_custom_script" "computer_name" {
 ### Optional
 
 - `arguments` (String, Sensitive) Arguments passed to the script. Sensitive: kept out of plan output, but stored in the state and readable by anyone who can open the configuration in Endpoint Central.
+- `deploy_immediately` (Boolean) Send the console's `immediate` option with each create and change, instead of waiting for the computers' next refresh. Not read back from Endpoint Central.
 - `description` (String) Configuration description.
-- `frequency` (String) When the script runs: `once` (default) or `every_startup`.
-- `logging` (Boolean) Keep the script's output in Endpoint Central. Default `false`.
+- `frequency` (String) When the script runs: `once` (default), `every_startup` or `every_refresh`. `every_refresh` is verified on Linux.
+- `logging` (Boolean) Keep the script's output in Endpoint Central. Default `false`. On Linux the console does not return this setting, so the planned value is kept.
 - `retries` (Number) Retries after a failure, at the next startup or refresh. `0` disables retrying. Default 2.
 - `success_exit_codes` (Set of Number) Exit codes that count as success. Default `[0]`.
 

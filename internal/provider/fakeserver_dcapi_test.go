@@ -93,6 +93,8 @@ type fakeConfig struct {
 	Body    map[string]any // as created
 	Deleted bool
 	Trashed bool
+	// Immediate counts the calls that carried ?immediate=true.
+	Immediate int
 }
 
 func (f *fakeEC) registerConfigurations(h func(string, string, string, http.HandlerFunc)) {
@@ -108,6 +110,7 @@ func (f *fakeEC) registerConfigurations(h func(string, string, string, http.Hand
 	}
 	h("GET /dcapi/configuration/scripts", "", "", f.listScripts)
 	h("POST /dcapi/configuration/mac/customScript/deploy", "application/configDeployStatus.v1+json", "application/deployMacCustomScript.v1+json", f.createScriptConfig)
+	h("POST /dcapi/configuration/linux/customScript/deploy", "application/configDeployStatus.v1+json", "application/deployLinuxCustomScript.v1+json", f.createScriptConfig)
 	h("GET /dcapi/configuration/{id}", "application/collectionDetails.v1+json", "", f.getConfig)
 	// "/dcapi/configuration/{id}/deploy" and "/dcapi/configuration/scriptRepository/{id}"
 	// overlap as patterns, so one handler serves both.
@@ -160,6 +163,9 @@ func (f *fakeEC) createScriptConfig(w http.ResponseWriter, r *http.Request) {
 	f.nextConfigID += 2
 	c := &fakeConfig{ID: f.nextConfigID, Body: b}
 	f.configs[c.ID] = c
+	if r.URL.Query().Get("immediate") == "true" {
+		c.Immediate++
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"collectionName": b["label"], "collectionId": strconv.FormatInt(c.ID, 10),
 		"addedUser": "admin@example.com", "configType": "computer"})
 }
@@ -183,6 +189,9 @@ func (c *fakeConfig) view() map[string]any {
 			dm["detailId"] = strconv.FormatInt(c.ID+1, 10)
 			dm["useCredential"] = 1
 			dm["execCount"] = 0
+			if v["platform"] == "linux" {
+				dm["enableLogging"] = false
+			}
 			delete(dm, "credentialDetails")
 			delete(dm, "dependencyFiles")
 			delete(dm, "command")
@@ -282,6 +291,9 @@ func (f *fakeEC) modifyConfig(w http.ResponseWriter, r *http.Request) {
 	delete(d, "useCredential")
 	b["configType"] = "computer"
 	c.Body = b
+	if r.URL.Query().Get("immediate") == "true" {
+		c.Immediate++
+	}
 	f.configModifies++
 	writeJSON(w, http.StatusOK, map[string]any{"collectionName": b["label"], "collectionId": r.PathValue("a"), "configType": "Computer"})
 }

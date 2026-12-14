@@ -54,6 +54,20 @@ Rules that follow from this:
   task's targets are part of the task: the API reads and writes them in the
   same body as the rules, with no call for one target.
 
+## Linux custom scripts (experimental)
+
+The Linux resource shares lifecycle code with Mac deployments. It lists Linux
+scripts only and requires a nonempty include filter. Checked against sanitized
+console calls: the create route `/dcapi/configuration/linux/customScript/deploy`,
+media type `application/deployLinuxCustomScript.v1+json`, configuration name
+`CUSTOMSCRIPT_LINUX`, the modify call, and the read. The console also offers
+the `everyRefresh` frequency and an `immediate=true` option on create and
+modify. The Linux console reads `enableLogging` back as false whatever was
+sent, so the provider keeps the planned value. Not yet seen: a deployment to
+custom groups (`computerRefineTarget`), whether `everyStartup` is valid on
+Linux, and delete and import. Verify them against a dedicated empty Linux
+computer group before adding a pilot. No calendar schedule is assumed.
+
 ## Mac custom scripts and the Script Repository
 
 Endpoint Central's documented `deploy/template` call refuses custom group
