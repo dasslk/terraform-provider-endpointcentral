@@ -6,6 +6,11 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Experimental `endpointcentral_linux_custom_script` for repository scripts on Linux computer groups.
+- `every_refresh` frequency and `deploy_immediately` for Mac and Linux custom scripts.
+
 ## [0.3.0] - 2026-11-13
 
 ### Added
