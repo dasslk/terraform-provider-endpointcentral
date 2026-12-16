@@ -6,6 +6,21 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `endpointcentral_linux_custom_script`: `target.custom_group_ids` targets
+  custom groups directly, as the console's custom group target does. Use it
+  for static groups: Endpoint Central applies the `include_group_ids` and
+  `exclude_group_ids` filters of the workgroup form to dynamic groups only, so
+  a static group used as a filter leaves the configuration without a target.
+  Set either `custom_group_ids` or the workgroup form, not both.
+
+### Fixed
+
+- `endpointcentral_linux_custom_script`: a configuration whose target was
+  changed in the console to a custom group no longer fails to plan with
+  `Unexpected Linux target`.
+
 ## [0.4.1] - 2026-12-14
 
 ### Fixed

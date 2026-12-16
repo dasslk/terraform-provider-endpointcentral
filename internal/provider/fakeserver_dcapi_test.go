@@ -205,6 +205,21 @@ func (c *fakeConfig) view() map[string]any {
 	if td, ok := v["targetData"].(map[string]any); ok {
 		td["isTargetEditable"] = true
 		td["isSimpleTarget"] = false
+		all, _ := td["allTargets"].([]any)
+		for _, e := range all {
+			em, _ := e.(map[string]any)
+			main, _ := em["mainTarget"].(map[string]any)
+			vals, _ := main["selectedValues"].([]any)
+			for _, sv := range vals {
+				if m, ok := sv.(map[string]any); ok {
+					m["isTargetRemoved"] = "false"
+				}
+			}
+			// A read always carries the refine target, empty without filters.
+			if _, ok := em["computerRefineTarget"]; !ok {
+				em["computerRefineTarget"] = map[string]any{}
+			}
+		}
 	}
 	return v
 }
