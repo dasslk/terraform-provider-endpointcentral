@@ -6,6 +6,8 @@ All notable changes to this provider are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
 ### Added
 
 - `endpointcentral_linux_custom_script`: `target.custom_group_ids` targets
@@ -98,7 +100,8 @@ First release.
 - Zoho OAuth (Self Client refresh token), all Endpoint Central Cloud regions,
   `ENDPOINTCENTRAL_*` environment variables.
 
-[Unreleased]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.2.0...v0.3.0
