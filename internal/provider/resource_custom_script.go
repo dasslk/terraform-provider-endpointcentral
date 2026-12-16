@@ -68,13 +68,15 @@ func (r *customScriptResource) Schema(_ context.Context, _ resource.SchemaReques
 	target := groupTargetSchema("Computers in a workgroup, narrowed to custom groups, e.g. `WORKGROUP` → include " +
 		"*All " + r.label + " machines*.")
 	warning := ""
+	runsOn := "of a workgroup, narrowed to custom groups"
 	if r.platform == "linux" {
 		target = linuxScriptTargetSchema()
-		warning = "Experimental. The Linux console API is unverified. Test with an empty custom group first. At least one included group is required.\n\n"
+		warning = "Experimental. The Linux console API is only partly verified. Test with an empty custom group first.\n\n"
+		runsOn = "of custom groups, or of a workgroup narrowed to dynamic custom groups"
 	}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: warning + "A " + r.label + " custom script configuration: runs a script from the Script Repository on the computers " +
-			"of a workgroup, narrowed to custom groups.\n\n" +
+			runsOn + ".\n\n" +
 			"Changes are made in place with the console's modify call and reach computers at their next refresh. That call " +
 			"needs the `DesktopCentralCloud.Common.CREATE` scope besides the Configurations scopes; without it, creating " +
 			"works but changes fail with `INVALID_OAUTHSCOPE`.\n\n" +
@@ -143,9 +145,10 @@ func (r *customScriptResource) body(ctx context.Context, m customScriptModel, sc
 	}
 	var diags diag.Diagnostics
 	if r.platform == "linux" {
-		groups, ok := m.Target.Attributes()["include_group_ids"].(types.Set)
-		if !ok || len(groups.Elements()) == 0 {
-			diags.AddAttributeError(path.Root("target"), "Missing Linux target groups", "Specify at least one include_group_ids entry.")
+		t := groupTargetFromObject(m.Target)
+		if len(t.CustomGroups.Elements()) == 0 && len(t.Include.Elements()) == 0 {
+			diags.AddAttributeError(path.Root("target"), "Missing Linux target groups",
+				"Specify at least one custom_group_ids entry, or a workgroup with at least one include_group_ids entry.")
 			return nil, nil, diags
 		}
 	}
@@ -258,7 +261,7 @@ func (r *customScriptResource) refresh(ctx context.Context, m *customScriptModel
 	if t, ok := readGroupTarget(ctx, cfg["targetData"], m.Target, &diags); ok {
 		m.Target = t
 	} else if r.platform == "linux" {
-		diags.AddError("Unexpected Linux target", "Cannot read the workgroup and group filters from the configuration.")
+		diags.AddError("Unexpected Linux target", "Cannot read the target of the configuration: it is neither custom groups nor one workgroup with group filters.")
 	}
 	return diags
 }

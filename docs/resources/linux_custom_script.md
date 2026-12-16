@@ -3,17 +3,17 @@
 page_title: "endpointcentral_linux_custom_script Resource - endpointcentral"
 subcategory: ""
 description: |-
-  Experimental. The Linux console API is unverified. Test with an empty custom group first. At least one included group is required.
-  A Linux custom script configuration: runs a script from the Script Repository on the computers of a workgroup, narrowed to custom groups.
+  Experimental. The Linux console API is only partly verified. Test with an empty custom group first.
+  A Linux custom script configuration: runs a script from the Script Repository on the computers of custom groups, or of a workgroup narrowed to dynamic custom groups.
   Changes are made in place with the console's modify call and reach computers at their next refresh. That call needs the DesktopCentralCloud.Common.CREATE scope besides the Configurations scopes; without it, creating works but changes fail with INVALID_OAUTHSCOPE.
   The script comes from the Script Repository: manage it with the endpointcentral_script resource, or find one added in the console with the endpointcentral_script data source.
 ---
 
 # endpointcentral_linux_custom_script (Resource)
 
-Experimental. The Linux console API is unverified. Test with an empty custom group first. At least one included group is required.
+Experimental. The Linux console API is only partly verified. Test with an empty custom group first.
 
-A Linux custom script configuration: runs a script from the Script Repository on the computers of a workgroup, narrowed to custom groups.
+A Linux custom script configuration: runs a script from the Script Repository on the computers of custom groups, or of a workgroup narrowed to dynamic custom groups.
 
 Changes are made in place with the console's modify call and reach computers at their next refresh. That call needs the `DesktopCentralCloud.Common.CREATE` scope besides the Configurations scopes; without it, creating works but changes fail with `INVALID_OAUTHSCOPE`.
 
@@ -28,18 +28,38 @@ resource "endpointcentral_script" "pilot" {
   content  = "#!/bin/sh\nuname -s\n"
 }
 
+# A static custom group, targeted directly.
 resource "endpointcentral_custom_group" "pilot" {
-  name = "linux-empty-pilot"
+  name = "linux-pilot"
 }
 
 resource "endpointcentral_linux_custom_script" "pilot" {
   name      = "linux-pilot"
   script_id = endpointcentral_script.pilot.id
+  frequency = "every_refresh"
+  arguments = "remediate"
+  logging   = true
+  retries   = 0
+  target = {
+    custom_group_ids = [endpointcentral_custom_group.pilot.id]
+  }
+}
+
+# The workgroup form: a workgroup narrowed to dynamic custom groups. Endpoint
+# Central applies these filters to dynamic groups only; a static group used
+# here matches no computer.
+data "endpointcentral_custom_group" "linux_servers" {
+  name = "linux-servers" # a dynamic custom group
+}
+
+resource "endpointcentral_linux_custom_script" "servers" {
+  name      = "linux-servers"
+  script_id = endpointcentral_script.pilot.id
   frequency = "once"
   target = {
     workgroup_id      = "123456789"
     workgroup_name    = "WORKGROUP"
-    include_group_ids = [endpointcentral_custom_group.pilot.id]
+    include_group_ids = [data.endpointcentral_custom_group.linux_servers.id]
   }
 }
 ```
@@ -51,7 +71,7 @@ resource "endpointcentral_linux_custom_script" "pilot" {
 
 - `name` (String) Configuration name.
 - `script_id` (String) ID of the script in the Script Repository, e.g. from `endpointcentral_script`.
-- `target` (Attributes) Linux computers in the specified workgroup and included custom groups. (see [below for nested schema](#nestedatt--target))
+- `target` (Attributes) Linux computers: either the custom groups in `custom_group_ids`, or the workgroup form (`workgroup_id`, `workgroup_name` and `include_group_ids`, optionally `exclude_group_ids`). Set exactly one of the two forms. Endpoint Central applies the include and exclude filters of the workgroup form to dynamic custom groups only. A static custom group used as a filter matches no computer and leaves the configuration without a target: target static groups with `custom_group_ids`. (see [below for nested schema](#nestedatt--target))
 
 ### Optional
 
@@ -72,15 +92,13 @@ resource "endpointcentral_linux_custom_script" "pilot" {
 <a id="nestedatt--target"></a>
 ### Nested Schema for `target`
 
-Required:
-
-- `include_group_ids` (Set of String) Include at least one Linux pilot group.
-- `workgroup_id` (String) Workgroup ID (visible on an imported task or configuration).
-- `workgroup_name` (String) Workgroup name, e.g. `WORKGROUP`. The API requires the name with the ID.
-
 Optional:
 
-- `exclude_group_ids` (Set of String) Custom group IDs to exclude.
+- `custom_group_ids` (Set of String) Custom group IDs targeted directly, static or dynamic. At least one. Conflicts with the workgroup form.
+- `exclude_group_ids` (Set of String) Dynamic custom group IDs to exclude. Workgroup form.
+- `include_group_ids` (Set of String) Dynamic custom group IDs whose computers are targeted within the workgroup. At least one. Workgroup form.
+- `workgroup_id` (String) Workgroup ID (visible on an imported configuration). Workgroup form.
+- `workgroup_name` (String) Workgroup name, e.g. `WORKGROUP`. The API requires the name with the ID. Workgroup form.
 
 ## Import
 

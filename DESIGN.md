@@ -57,14 +57,24 @@ Rules that follow from this:
 ## Linux custom scripts (experimental)
 
 The Linux resource shares lifecycle code with Mac deployments. It lists Linux
-scripts only and requires a nonempty include filter. Checked against sanitized
+scripts only. Its target has two forms, exactly one of which is set: custom
+groups as the main target (`custom_group_ids`, `targetType` 3, an empty
+`computerRefineTarget`), read from a configuration retargeted in the console;
+or a workgroup (`targetType` 4) with a nonempty include filter. The console
+applies include and exclude filters to dynamic groups only: a static group
+used as a filter matches nothing and the configuration ends up without a
+target, so static groups need the first form. Only the Linux resource exposes
+`custom_group_ids`; APD tasks and macOS scripts keep the workgroup form, where
+a custom group main target has not been seen. Checked against sanitized
 console calls: the create route `/dcapi/configuration/linux/customScript/deploy`,
 media type `application/deployLinuxCustomScript.v1+json`, configuration name
 `CUSTOMSCRIPT_LINUX`, the modify call, and the read. The console also offers
 the `everyRefresh` frequency and an `immediate=true` option on create and
 modify. The Linux console reads `enableLogging` back as false whatever was
-sent, so the provider keeps the planned value. Not yet seen: a deployment to
-custom groups (`computerRefineTarget`), whether `everyStartup` is valid on
+sent, so the provider keeps the planned value. Not yet seen: a create or modify
+call writing a custom group main target (only its read is known; the provider
+sends back what the read returns, without the read-only flags), a deployment
+to custom groups as filters (`computerRefineTarget`), whether `everyStartup` is valid on
 Linux, and delete and import. Verify them against a dedicated empty Linux
 computer group before adding a pilot. No calendar schedule is assumed.
 

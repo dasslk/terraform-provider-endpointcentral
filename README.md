@@ -19,7 +19,7 @@ family has been run against a real EU tenant. Expect breaking changes before 1.0
 | `endpointcentral_mdm_group_membership` | One device in an MDM group |
 | `endpointcentral_mdm_group_profile_assignment` | A profile assigned to an MDM group |
 | `endpointcentral_automated_patch_deployment` | An Automated Patch Deployment (APD) task |
-| `endpointcentral_linux_custom_script` | Experimental Linux computer script deployment to explicit custom groups. Console API pending tenant verification. |
+| `endpointcentral_linux_custom_script` | Experimental Linux computer script deployment to custom groups: targeted directly (`custom_group_ids`, static or dynamic groups) or as dynamic group filters on a workgroup. Console API partly verified. |
 | `endpointcentral_mac_custom_script` | A Mac custom script configuration: a Script Repository script run on custom groups |
 | `endpointcentral_script` | A script in the Script Repository |
 

@@ -38,6 +38,10 @@ const (
 	// TargetCodeWorkgroup is the main target: the workgroup (or domain) the
 	// task's computers belong to.
 	TargetCodeWorkgroup = "4"
+	// TargetCodeCustomGroup is a custom group as the main target, with no
+	// workgroup and no refine filters. Unlike a refine filter it also works
+	// with static groups. Seen on Linux configurations.
+	TargetCodeCustomGroup = "3"
 	// TargetCodeCustomGroupRefine is a custom group narrowing the main
 	// target, as an include or an exclude.
 	TargetCodeCustomGroupRefine = "15"
