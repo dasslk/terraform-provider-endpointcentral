@@ -7,7 +7,7 @@ Manage [Endpoint Central Cloud](https://www.manageengine.com/products/desktop-ce
 
 **Status: early (v0.x).** Every resource has tests against an in-memory fake of the API, and every resource
 family has been run against a real EU tenant. Expect breaking changes before 1.0; see
-[CHANGELOG.md](CHANGELOG.md).
+the [releases](https://github.com/dasslk/terraform-provider-endpointcentral/releases).
 
 | Resource | Description |
 |---|---|
