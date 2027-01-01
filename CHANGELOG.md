@@ -1,10 +1,8 @@
 # Changelog
 
-All notable changes to this provider are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
-[Semantic Versioning](https://semver.org/).
-
-## [Unreleased]
+What changed in each version after 0.5.0 is on the
+[releases page](https://github.com/dasslk/terraform-provider-endpointcentral/releases).
+Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [0.5.0] - 2026-12-16
 
@@ -100,7 +98,6 @@ First release.
 - Zoho OAuth (Self Client refresh token), all Endpoint Central Cloud regions,
   `ENDPOINTCENTRAL_*` environment variables.
 
-[Unreleased]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.5.0...HEAD
 [0.5.0]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/dasslk/terraform-provider-endpointcentral/compare/v0.3.0...v0.4.0
